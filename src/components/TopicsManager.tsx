@@ -253,46 +253,69 @@ export default function TopicsManager({
                 topicItemKeys.push(`${topic._id}:${ch._id}`);
               }
             }
+            const topicDoneCount = topicItemKeys.filter((k) =>
+              completedKeys.has(k)
+            ).length;
+            const topicTotalCount = topicItemKeys.length;
+            const topicPct =
+              topicTotalCount > 0
+                ? Math.round((topicDoneCount / topicTotalCount) * 100)
+                : 0;
             const topicDone =
-              topicItemKeys.length > 0 &&
-              topicItemKeys.every((k) => completedKeys.has(k));
+              topicTotalCount > 0 && topicDoneCount === topicTotalCount;
 
             return (
               <div
                 key={topic._id}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center justify-center h-6 px-2 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">
-                      Topic {tIdx + 1}
-                    </span>
-                    <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                      {topic.title}
-                    </h3>
-                    {topicDone ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Done
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="inline-flex items-center justify-center h-6 px-2 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">
+                        Topic {tIdx + 1}
                       </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 rounded-full">
-                        <Clock className="h-3 w-3" />
-                        Pending
-                      </span>
-                    )}
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                        {topic.title}
+                      </h3>
+                      {topicDone ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Done
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 rounded-full">
+                          <Clock className="h-3 w-3" />
+                          Pending
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        handleDelete({ type: "topic", topicId: topic._id })
+                      }
+                      title="Delete topic"
+                      className="p-1.5 text-slate-400 hover:text-red-600 rounded-md transition cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      handleDelete({ type: "topic", topicId: topic._id })
-                    }
-                    title="Delete topic"
-                    className="p-1.5 text-slate-400 hover:text-red-600 rounded-md transition cursor-pointer"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+
+                  {topicTotalCount > 0 && (
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                          style={{ width: `${topicPct}%` }}
+                        />
+                      </div>
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                        {topicDoneCount}/{topicTotalCount} ({topicPct}%)
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Chapters */}

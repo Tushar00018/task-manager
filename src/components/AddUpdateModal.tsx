@@ -12,6 +12,7 @@ interface ManualPair {
 interface AddUpdateModalProps {
   todayDate: string;
   availableOptions: SequentialOption[];
+  preselectNext?: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }
@@ -19,11 +20,18 @@ interface AddUpdateModalProps {
 export default function AddUpdateModal({
   todayDate,
   availableOptions,
+  preselectNext = false,
   onClose,
   onSaved,
 }: AddUpdateModalProps) {
-  const [mode, setMode] = useState<"" | "automatic" | "manual">("");
-  const [selectedKeys, setSelectedKeys] = useState<string[]>([""]);
+  const [mode, setMode] = useState<"" | "automatic" | "manual">(
+    preselectNext && availableOptions.length > 0 ? "automatic" : ""
+  );
+  const [selectedKeys, setSelectedKeys] = useState<string[]>(
+    preselectNext && availableOptions.length > 0
+      ? [availableOptions[0].itemKey]
+      : [""]
+  );
   const [manualItems, setManualItems] = useState<ManualPair[]>([
     { key: "", value: "" },
   ]);

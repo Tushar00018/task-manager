@@ -17,6 +17,7 @@ import UpdatesHistory, { type UpdateRecord } from "./UpdatesHistory";
 import AddUpdateModal from "./AddUpdateModal";
 import RemindersManager, { type ReminderItem } from "./RemindersManager";
 import AlertSettingsModal from "./AlertSettingsModal";
+import InsightsBar from "./InsightsBar";
 import { getLocalDateString } from "@/lib/date";
 import type { SequentialOption } from "@/lib/sequence";
 
@@ -39,6 +40,7 @@ export default function Dashboard() {
   const [todayDate, setTodayDate] = useState("");
   const [loadingData, setLoadingData] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [preselectNext, setPreselectNext] = useState(false);
   const [showRemindersPopover, setShowRemindersPopover] = useState(false);
   const [showAlertSettings, setShowAlertSettings] = useState(false);
 
@@ -403,7 +405,19 @@ export default function Dashboard() {
             Loading your workspace...
           </div>
         ) : activeTab === "updates" ? (
-          <UpdatesHistory updates={updates} todayDate={todayDate} />
+          <div className="space-y-6">
+            <InsightsBar
+              updates={updates}
+              availableOptions={availableOptions}
+              todayDate={todayDate}
+              hasUpdatedToday={hasUpdatedToday}
+              onQuickCompleteNext={() => {
+                setPreselectNext(true);
+                setShowAddModal(true);
+              }}
+            />
+            <UpdatesHistory updates={updates} todayDate={todayDate} />
+          </div>
         ) : activeTab === "topics" ? (
           <TopicsManager
             topics={topics}
@@ -419,7 +433,11 @@ export default function Dashboard() {
         <AddUpdateModal
           todayDate={todayDate}
           availableOptions={availableOptions}
-          onClose={() => setShowAddModal(false)}
+          preselectNext={preselectNext}
+          onClose={() => {
+            setShowAddModal(false);
+            setPreselectNext(false);
+          }}
           onSaved={loadData}
         />
       )}
