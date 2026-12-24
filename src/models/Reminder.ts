@@ -6,7 +6,10 @@ export interface IReminder extends Document {
   value: string;
   status: "pending" | "done";
   priority: "low" | "medium" | "high";
+  effort: "quick" | "medium" | "deep";
   dueDate?: string; // YYYY-MM-DD
+  pinnedDate?: string; // YYYY-MM-DD (Today's Top 3)
+  snoozeCount: number;
   recurrence: "none" | "daily" | "weekly";
   completedCount: number;
   lastCompletedAt?: Date;
@@ -44,9 +47,22 @@ const ReminderSchema = new Schema<IReminder>(
       enum: ["low", "medium", "high"],
       default: "medium",
     },
+    effort: {
+      type: String,
+      enum: ["quick", "medium", "deep"],
+      default: "medium",
+    },
     dueDate: {
       type: String,
       default: "",
+    },
+    pinnedDate: {
+      type: String,
+      default: "",
+    },
+    snoozeCount: {
+      type: Number,
+      default: 0,
     },
     recurrence: {
       type: String,

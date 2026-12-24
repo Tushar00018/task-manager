@@ -6,10 +6,13 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Pin,
   Plus,
   Repeat,
   RotateCcw,
+  SkipForward,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { getLocalDateString } from "@/lib/date";
 
@@ -19,7 +22,10 @@ export interface ReminderItem {
   value: string;
   status: "pending" | "done";
   priority: "low" | "medium" | "high";
+  effort?: "quick" | "medium" | "deep";
   dueDate?: string;
+  pinnedDate?: string;
+  snoozeCount?: number;
   recurrence: "none" | "daily" | "weekly";
   completedCount: number;
   createdAt: string;
@@ -45,6 +51,12 @@ export default function RemindersManager({
   const [priorityInput, setPriorityInput] = useState<"low" | "medium" | "high">(
     "medium"
   );
+  const [effortInput, setEffortInput] = useState<"quick" | "medium" | "deep">(
+    "medium"
+  );
+  const [effortFilter, setEffortFilter] = useState<
+    "all" | "quick" | "medium" | "deep"
+  >("all");
   const [dueDateInput, setDueDateInput] = useState("");
   const [recurrenceInput, setRecurrenceInput] = useState<
     "none" | "daily" | "weekly"
@@ -69,6 +81,7 @@ export default function RemindersManager({
           key: keyInput.trim(),
           value: valueInput.trim(),
           priority: priorityInput,
+          effort: effortInput,
           dueDate: dueDateInput,
           recurrence: recurrenceInput,
         }),
@@ -81,6 +94,7 @@ export default function RemindersManager({
       setKeyInput("");
       setValueInput("");
       setPriorityInput("medium");
+      setEffortInput("medium");
       setDueDateInput("");
       setRecurrenceInput("none");
       await onRefresh();
@@ -139,6 +153,52 @@ export default function RemindersManager({
     }
   }
 
+  async function handleTogglePin(r: ReminderItem) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const nextPin = r.pinnedDate === today ? "" : today;
+      const res = await fetch("/api/reminders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: r._id, pinnedDate: nextPin }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to pin task.");
+        return;
+      }
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSnoozeTomorrow(id: string) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/reminders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: "snooze_tomorrow" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to snooze task.");
+        return;
+      }
+      if (data.reminder?.dueDate) {
+        setNotice(`Snoozed to ${data.reminder.dueDate}.`);
+      }
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleDelete(id: string) {
     setBusy(true);
     setError("");
@@ -165,7 +225,14 @@ export default function RemindersManager({
   const pendingReminders = useMemo(() => {
     return reminders
       .filter((r) => r.status === "pending")
+      .filter((r) =>
+        effortFilter === "all" ? true : (r.effort || "medium") === effortFilter
+      )
       .sort((a, b) => {
+        const aPinned = a.pinnedDate === today ? 0 : 1;
+        const bPinned = b.pinnedDate === today ? 0 : 1;
+        if (aPinned !== bPinned) return aPinned - bPinned;
+
         const aOverdue = a.dueDate && a.dueDate < today ? 0 : 1;
         const bOverdue = b.dueDate && b.dueDate < today ? 0 : 1;
         if (aOverdue !== bOverdue) return aOverdue - bOverdue;
@@ -179,7 +246,15 @@ export default function RemindersManager({
         if (b.dueDate) return 1;
         return 0;
       });
-  }, [reminders, today]);
+  }, [reminders, today, effortFilter]);
+
+  const pinnedCount = useMemo(
+    () =>
+      reminders.filter(
+        (r) => r.status === "pending" && r.pinnedDate === today
+      ).length,
+    [reminders, today]
+  );
 
   const doneReminders = useMemo(
     () => reminders.filter((r) => r.status === "done"),
@@ -235,7 +310,7 @@ export default function RemindersManager({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
               Priority
@@ -250,6 +325,23 @@ export default function RemindersManager({
               <option value="high">High Priority</option>
               <option value="medium">Medium Priority</option>
               <option value="low">Low Priority</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Effort / Time
+            </label>
+            <select
+              value={effortInput}
+              onChange={(e) =>
+                setEffortInput(e.target.value as "quick" | "medium" | "deep")
+              }
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="quick">Quick (&lt;15m)</option>
+              <option value="medium">Medium (~30m)</option>
+              <option value="deep">Deep (60m+)</option>
             </select>
           </div>
 
@@ -318,20 +410,56 @@ export default function RemindersManager({
         </div>
       ) : (
         <div className="space-y-4">
-          {pendingReminders.length > 0 && (
+          {pendingReminders.length > 0 || effortFilter !== "all" ? (
             <div className="space-y-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
-                Pending ({pendingReminders.length}) — Sorted by Urgency
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
+                  Pending ({pendingReminders.length}) · Top 3 Pinned:{" "}
+                  {pinnedCount}/3
+                </h3>
+
+                <div className="flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "quick", label: "Quick <15m" },
+                      { id: "medium", label: "Medium" },
+                      { id: "deep", label: "Deep" },
+                    ] as const
+                  ).map((ef) => (
+                    <button
+                      key={ef.id}
+                      type="button"
+                      onClick={() => setEffortFilter(ef.id)}
+                      className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                        effortFilter === ef.id
+                          ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
+                          : "text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      {ef.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {pendingReminders.map((r) => {
                 const isOverdue = Boolean(r.dueDate && r.dueDate < today);
                 const isDueToday = Boolean(r.dueDate && r.dueDate === today);
+                const isPinned = r.pinnedDate === today;
+                const effortLabel =
+                  r.effort === "quick"
+                    ? "Quick <15m"
+                    : r.effort === "deep"
+                    ? "Deep 60m+"
+                    : "Medium";
 
                 return (
                   <div
                     key={r._id}
                     className={`bg-white dark:bg-slate-900 border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      isOverdue
+                      isPinned
+                        ? "border-indigo-400 dark:border-indigo-700 ring-1 ring-indigo-500/20"
+                        : isOverdue
                         ? "border-red-300 dark:border-red-800 ring-1 ring-red-500/20"
                         : r.priority === "high"
                         ? "border-amber-300 dark:border-amber-800"
@@ -340,6 +468,12 @@ export default function RemindersManager({
                   >
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
+                        {isPinned && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+                            <Pin className="h-3 w-3" />
+                            Today&apos;s Focus
+                          </span>
+                        )}
                         <span className="inline-block text-xs font-semibold px-2.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100">
                           {r.key}
                         </span>
@@ -366,6 +500,17 @@ export default function RemindersManager({
                           <option value="medium">Medium</option>
                           <option value="low">Low</option>
                         </select>
+
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                          <Zap className="h-3 w-3 text-indigo-500" />
+                          {effortLabel}
+                        </span>
+
+                        {(r.snoozeCount || 0) >= 2 && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-950/60 border border-orange-200 dark:border-orange-800 px-2 py-0.5 rounded-full">
+                            Postponed {r.snoozeCount}x
+                          </span>
+                        )}
 
                         {isOverdue && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-950 px-2 py-0.5 rounded-full">
@@ -398,7 +543,35 @@ export default function RemindersManager({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleTogglePin(r)}
+                        title={
+                          isPinned
+                            ? "Remove from Today's Top 3"
+                            : "Pin to Today's Top 3"
+                        }
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                          isPinned
+                            ? "bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800"
+                            : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <Pin className="h-3.5 w-3.5" />
+                        {isPinned ? "Pinned" : "Pin"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleSnoozeTomorrow(r._id)}
+                        title="Snooze to tomorrow"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium transition cursor-pointer"
+                      >
+                        <SkipForward className="h-3.5 w-3.5" />
+                        Tomorrow
+                      </button>
                       <button
                         type="button"
                         disabled={busy}
@@ -406,7 +579,7 @@ export default function RemindersManager({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition cursor-pointer"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        {r.recurrence !== "none" ? "Complete Cycle" : "Mark Done"}
+                        {r.recurrence !== "none" ? "Complete" : "Done"}
                       </button>
                       <button
                         type="button"
@@ -422,7 +595,7 @@ export default function RemindersManager({
                 );
               })}
             </div>
-          )}
+          ) : null}
 
           {doneReminders.length > 0 && (
             <div className="space-y-2.5">
