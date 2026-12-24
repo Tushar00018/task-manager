@@ -24,7 +24,7 @@ export default function AddUpdateModal({
   onClose,
   onSaved,
 }: AddUpdateModalProps) {
-  const [mode, setMode] = useState<"" | "automatic" | "manual">(
+  const [mode, setMode] = useState<"" | "automatic" | "manual" | "both">(
     preselectNext && availableOptions.length > 0 ? "automatic" : ""
   );
   const [selectedKeys, setSelectedKeys] = useState<string[]>(
@@ -90,61 +90,37 @@ export default function AddUpdateModal({
     setError("");
 
     if (!mode) {
-      setError("Please select an update mode (Automatic or Manual).");
+      setError("Please select an update mode.");
       return;
     }
 
-    if (mode === "automatic") {
-      const chosen = Array.from(
+    let chosen: string[] = [];
+    if (mode === "automatic" || mode === "both") {
+      chosen = Array.from(
         new Set(selectedKeys.filter((k) => k.trim() !== ""))
       );
       if (chosen.length === 0) {
         setError("Please select at least one topic item from the sequence.");
         return;
       }
-
-      setSaving(true);
-      try {
-        const res = await fetch("/api/updates", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            date: todayDate,
-            mode: "automatic",
-            selectedKeys: chosen,
-            remark,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.error || "Failed to save update.");
-          return;
-        }
-        await onSaved();
-        onClose();
-      } catch {
-        setError("Network error while saving update.");
-      } finally {
-        setSaving(false);
-      }
-      return;
     }
 
-    // Manual validation
-    for (let i = 0; i < manualItems.length; i++) {
-      const k = manualItems[i].key.trim();
-      const v = manualItems[i].value.trim();
-      if (!k) {
-        setError(`Row #${i + 1}: Key is required.`);
-        return;
-      }
-      if (k.length > 20) {
-        setError(`Row #${i + 1}: Key must be 20 characters or fewer.`);
-        return;
-      }
-      if (!v) {
-        setError(`Row #${i + 1}: Description is required.`);
-        return;
+    if (mode === "manual" || mode === "both") {
+      for (let i = 0; i < manualItems.length; i++) {
+        const k = manualItems[i].key.trim();
+        const v = manualItems[i].value.trim();
+        if (!k) {
+          setError(`Row #${i + 1}: Key is required.`);
+          return;
+        }
+        if (k.length > 20) {
+          setError(`Row #${i + 1}: Key must be 20 characters or fewer.`);
+          return;
+        }
+        if (!v) {
+          setError(`Row #${i + 1}: Description is required.`);
+          return;
+        }
       }
     }
 
@@ -155,8 +131,11 @@ export default function AddUpdateModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           date: todayDate,
-          mode: "manual",
-          manualItems,
+          mode,
+          ...(mode === "automatic" || mode === "both"
+            ? { selectedKeys: chosen }
+            : {}),
+          ...(mode === "manual" || mode === "both" ? { manualItems } : {}),
           remark,
         }),
       });
@@ -204,7 +183,9 @@ export default function AddUpdateModal({
             <select
               value={mode}
               onChange={(e) => {
-                setMode(e.target.value as "" | "automatic" | "manual");
+                setMode(
+                  e.target.value as "" | "automatic" | "manual" | "both"
+                );
                 setError("");
               }}
               className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -212,11 +193,12 @@ export default function AddUpdateModal({
               <option value="">Select update mode...</option>
               <option value="automatic">Automatic (From Topics Sequence)</option>
               <option value="manual">Manual (Key-Value Entries)</option>
+              <option value="both">Both (Automatic + Manual)</option>
             </select>
           </div>
 
           {/* Automatic Mode */}
-          {mode === "automatic" && (
+          {(mode === "automatic" || mode === "both") && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -291,7 +273,7 @@ export default function AddUpdateModal({
           )}
 
           {/* Manual Mode */}
-          {mode === "manual" && (
+          {(mode === "manual" || mode === "both") && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">

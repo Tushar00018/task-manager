@@ -4,10 +4,12 @@ import React, { useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   FolderPlus,
   Plus,
+  Search,
   Trash2,
 } from "lucide-react";
 
@@ -51,6 +53,20 @@ export default function TopicsManager({
   >({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "done">(
+    "all"
+  );
+  const [collapsedChapters, setCollapsedChapters] = useState<
+    Record<string, boolean>
+  >({});
+
+  function toggleChapter(chapterId: string) {
+    setCollapsedChapters((prev) => ({
+      ...prev,
+      [chapterId]: !prev[chapterId],
+    }));
+  }
 
   async function handleCreateTopic(e: React.FormEvent) {
     e.preventDefault();
@@ -228,6 +244,38 @@ export default function TopicsManager({
         )}
       </form>
 
+      {/* Search & Status Filter Bar */}
+      {topics.length > 0 && (
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+          <div className="relative flex-1 min-w-0">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search topics, chapters, or subheadings..."
+              className="w-full pl-9 pr-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <div className="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium self-start sm:self-auto">
+            {(["all", "pending", "done"] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-2.5 py-1 rounded-md capitalize transition cursor-pointer ${
+                  statusFilter === st
+                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
+                    : "text-slate-500 dark:text-slate-400"
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Topics List */}
       {topics.length === 0 ? (
         <div className="text-center py-12 bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">
@@ -331,13 +379,41 @@ export default function TopicsManager({
                             )
                           );
 
+                    const q = searchQuery.trim().toLowerCase();
+                    const chapterMatchesQuery =
+                      !q ||
+                      topic.title.toLowerCase().includes(q) ||
+                      chapter.title.toLowerCase().includes(q) ||
+                      chapter.subheadings.some((s) =>
+                        s.title.toLowerCase().includes(q)
+                      );
+                    if (!chapterMatchesQuery) return null;
+
+                    if (statusFilter === "done" && !chapterCompleted && chapter.subheadings.length === 0) {
+                      return null;
+                    }
+                    if (statusFilter === "pending" && chapterCompleted) {
+                      return null;
+                    }
+
+                    const isCollapsed = Boolean(collapsedChapters[chapter._id]);
+
                     return (
                       <div
                         key={chapter._id}
                         className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleChapter(chapter._id)}
+                            className="flex flex-wrap items-center gap-2 text-left cursor-pointer min-w-0"
+                          >
+                            {isCollapsed ? (
+                              <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+                            )}
                             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                               Ch {cIdx + 1}.
                             </span>
@@ -355,7 +431,7 @@ export default function TopicsManager({
                                 Pending
                               </span>
                             )}
-                          </div>
+                          </button>
                           <button
                             type="button"
                             disabled={busy}
@@ -367,18 +443,28 @@ export default function TopicsManager({
                               })
                             }
                             title="Delete chapter"
-                            className="p-1 text-slate-400 hover:text-red-600 rounded transition cursor-pointer"
+                            className="p-1 text-slate-400 hover:text-red-600 rounded transition cursor-pointer shrink-0"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
 
                         {/* Subheadings */}
-                        {chapter.subheadings.length > 0 && (
+                        {!isCollapsed && chapter.subheadings.length > 0 && (
                           <ul className="space-y-1.5 pl-4">
                             {chapter.subheadings.map((sub, sIdx) => {
                               const subKey = `${topic._id}:${chapter._id}:${sub._id}`;
                               const isDone = completedKeys.has(subKey);
+                              if (statusFilter === "done" && !isDone) return null;
+                              if (statusFilter === "pending" && isDone) return null;
+                              if (
+                                q &&
+                                !topic.title.toLowerCase().includes(q) &&
+                                !chapter.title.toLowerCase().includes(q) &&
+                                !sub.title.toLowerCase().includes(q)
+                              ) {
+                                return null;
+                              }
                               return (
                                 <li
                                   key={sub._id}

@@ -18,6 +18,7 @@ import AddUpdateModal from "./AddUpdateModal";
 import RemindersManager, { type ReminderItem } from "./RemindersManager";
 import AlertSettingsModal from "./AlertSettingsModal";
 import InsightsBar from "./InsightsBar";
+import FocusTimer from "./FocusTimer";
 import { getLocalDateString } from "@/lib/date";
 import type { SequentialOption } from "@/lib/sequence";
 
@@ -144,7 +145,7 @@ export default function Dashboard() {
   const completedKeys = useMemo(() => {
     const keys = new Set<string>();
     for (const upd of updates) {
-      if (upd.mode !== "automatic") continue;
+      if (upd.mode !== "automatic" && upd.mode !== "both") continue;
       for (const item of upd.automaticItems || []) {
         const k = item.subheadingId
           ? `${item.topicId}:${item.chapterId}:${item.subheadingId}`
@@ -416,7 +417,21 @@ export default function Dashboard() {
                 setShowAddModal(true);
               }}
             />
-            <UpdatesHistory updates={updates} todayDate={todayDate} />
+            <FocusTimer
+              focusLabel={
+                availableOptions[0]
+                  ? `#${availableOptions[0].sequenceOrder}: ${
+                      availableOptions[0].subheadingTitle ||
+                      availableOptions[0].chapterTitle
+                    }`
+                  : pendingReminders[0]?.key
+              }
+            />
+            <UpdatesHistory
+              updates={updates}
+              todayDate={todayDate}
+              onRefresh={loadData}
+            />
           </div>
         ) : activeTab === "topics" ? (
           <TopicsManager

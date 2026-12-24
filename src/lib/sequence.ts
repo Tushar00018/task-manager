@@ -109,7 +109,11 @@ export function getNextSequentialOptions(
   let maxSharedOrder = 0;
 
   for (const upd of pastUpdates) {
-    if (upd.mode !== "automatic" || !upd.automaticItems) continue;
+    if (
+      (upd.mode !== "automatic" && upd.mode !== "both") ||
+      !upd.automaticItems
+    )
+      continue;
     for (const item of upd.automaticItems) {
       const tId = item.topicId.toString();
       const cId = item.chapterId.toString();

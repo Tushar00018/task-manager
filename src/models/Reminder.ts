@@ -5,6 +5,11 @@ export interface IReminder extends Document {
   key: string;
   value: string;
   status: "pending" | "done";
+  priority: "low" | "medium" | "high";
+  dueDate?: string; // YYYY-MM-DD
+  recurrence: "none" | "daily" | "weekly";
+  completedCount: number;
+  lastCompletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -34,11 +39,33 @@ const ReminderSchema = new Schema<IReminder>(
       enum: ["pending", "done"],
       default: "pending",
     },
+    priority: {
+      type: String,
+      enum: ["low", "medium", "high"],
+      default: "medium",
+    },
+    dueDate: {
+      type: String,
+      default: "",
+    },
+    recurrence: {
+      type: String,
+      enum: ["none", "daily", "weekly"],
+      default: "none",
+    },
+    completedCount: {
+      type: Number,
+      default: 0,
+    },
+    lastCompletedAt: {
+      type: Date,
+      required: false,
+    },
   },
   { timestamps: true }
 );
 
-ReminderSchema.index({ userId: 1, status: 1, createdAt: -1 });
+ReminderSchema.index({ userId: 1, status: 1, dueDate: 1, createdAt: -1 });
 
 export const Reminder: Model<IReminder> =
   mongoose.models.Reminder ||

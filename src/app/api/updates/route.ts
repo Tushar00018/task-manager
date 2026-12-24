@@ -67,9 +67,9 @@ export async function POST(request: Request) {
     const mode = body.mode;
     const remark = typeof body.remark === "string" ? body.remark.trim() : "";
 
-    if (mode !== "automatic" && mode !== "manual") {
+    if (mode !== "automatic" && mode !== "manual" && mode !== "both") {
       return NextResponse.json(
-        { error: "Mode must be either 'automatic' or 'manual'." },
+        { error: "Mode must be 'automatic', 'manual', or 'both'." },
         { status: 400 }
       );
     }
@@ -97,7 +97,8 @@ export async function POST(request: Request) {
       );
     }
 
-    if (mode === "automatic") {
+    const automaticItems = [];
+    if (mode === "automatic" || mode === "both") {
       const selectedKeys: string[] = Array.isArray(body.selectedKeys)
         ? body.selectedKeys.filter((k: unknown) => typeof k === "string")
         : [];
@@ -111,7 +112,10 @@ export async function POST(request: Request) {
 
       const [topics, pastUpdates] = await Promise.all([
         Topic.find({ userId: user.userId }).sort({ order: 1 }).lean(),
-        Update.find({ userId: user.userId, mode: "automatic" }).lean(),
+        Update.find({
+          userId: user.userId,
+          mode: { $in: ["automatic", "both"] },
+        }).lean(),
       ]);
 
       const { availableOptions } = getNextSequentialOptions(
@@ -123,7 +127,6 @@ export async function POST(request: Request) {
         availableOptions.map((opt) => [opt.itemKey, opt])
       );
 
-      const automaticItems = [];
       for (let i = 0; i < selectedKeys.length; i++) {
         const key = selectedKeys[i];
         const expectedOption = availableOptions[i];
@@ -151,60 +154,50 @@ export async function POST(request: Request) {
           sequenceOrder: opt.sequenceOrder,
         });
       }
-
-      const created = await Update.create({
-        userId: user.userId,
-        date,
-        mode: "automatic",
-        automaticItems,
-        manualItems: [],
-        remark,
-      });
-
-      return NextResponse.json({ update: created }, { status: 201 });
-    }
-
-    // Manual mode
-    const rawItems = Array.isArray(body.manualItems) ? body.manualItems : [];
-    if (rawItems.length === 0) {
-      return NextResponse.json(
-        { error: "Please add at least one key-value update." },
-        { status: 400 }
-      );
     }
 
     const manualItems: Array<{ key: string; value: string }> = [];
-    for (let i = 0; i < rawItems.length; i++) {
-      const item = rawItems[i];
-      const key = typeof item?.key === "string" ? item.key.trim() : "";
-      const value = typeof item?.value === "string" ? item.value.trim() : "";
+    if (mode === "manual" || mode === "both") {
+      const rawItems = Array.isArray(body.manualItems) ? body.manualItems : [];
+      if (rawItems.length === 0) {
+        return NextResponse.json(
+          { error: "Please add at least one key-value update." },
+          { status: 400 }
+        );
+      }
 
-      if (!key) {
-        return NextResponse.json(
-          { error: `Item #${i + 1}: Key is required.` },
-          { status: 400 }
-        );
+      for (let i = 0; i < rawItems.length; i++) {
+        const item = rawItems[i];
+        const key = typeof item?.key === "string" ? item.key.trim() : "";
+        const value = typeof item?.value === "string" ? item.value.trim() : "";
+
+        if (!key) {
+          return NextResponse.json(
+            { error: `Item #${i + 1}: Key is required.` },
+            { status: 400 }
+          );
+        }
+        if (key.length > 20) {
+          return NextResponse.json(
+            { error: `Item #${i + 1}: Key must be 20 characters or fewer.` },
+            { status: 400 }
+          );
+        }
+        if (!value) {
+          return NextResponse.json(
+            { error: `Item #${i + 1}: Description value is required.` },
+            { status: 400 }
+          );
+        }
+        manualItems.push({ key, value });
       }
-      if (key.length > 20) {
-        return NextResponse.json(
-          { error: `Item #${i + 1}: Key must be 20 characters or fewer.` },
-          { status: 400 }
-        );
-      }
-      if (!value) {
-        return NextResponse.json(
-          { error: `Item #${i + 1}: Description value is required.` },
-          { status: 400 }
-        );
-      }
-      manualItems.push({ key, value });
     }
 
     const created = await Update.create({
       userId: user.userId,
       date,
-      mode: "manual",
-      automaticItems: [],
+      mode,
+      automaticItems,
       manualItems,
       remark,
     });
@@ -214,6 +207,75 @@ export async function POST(request: Request) {
     console.error("POST /api/updates error:", error);
     return NextResponse.json(
       { error: "Failed to save daily update." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const id = typeof body.id === "string" ? body.id : "";
+    const remark = typeof body.remark === "string" ? body.remark.trim() : "";
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ error: "Invalid update ID." }, { status: 400 });
+    }
+
+    if (remark.length > 3000) {
+      return NextResponse.json(
+        { error: "Remark must be at most 3000 characters." },
+        { status: 400 }
+      );
+    }
+
+    await connectToDatabase();
+
+    const existing = await Update.findOne({ _id: id, userId: user.userId });
+    if (!existing) {
+      return NextResponse.json({ error: "Update not found." }, { status: 404 });
+    }
+
+    if (existing.mode === "manual" && Array.isArray(body.manualItems)) {
+      const rawItems = body.manualItems;
+      if (rawItems.length === 0) {
+        return NextResponse.json(
+          { error: "At least one key-value item is required." },
+          { status: 400 }
+        );
+      }
+
+      const manualItems: Array<{ key: string; value: string }> = [];
+      for (let i = 0; i < rawItems.length; i++) {
+        const item = rawItems[i];
+        const key = typeof item?.key === "string" ? item.key.trim() : "";
+        const value = typeof item?.value === "string" ? item.value.trim() : "";
+        if (!key || key.length > 20 || !value) {
+          return NextResponse.json(
+            {
+              error: `Item #${i + 1}: Key (1-20 chars) and value are required.`,
+            },
+            { status: 400 }
+          );
+        }
+        manualItems.push({ key, value });
+      }
+      existing.manualItems = manualItems;
+    }
+
+    existing.remark = remark;
+    await existing.save();
+
+    return NextResponse.json({ update: existing }, { status: 200 });
+  } catch (error) {
+    console.error("PATCH /api/updates error:", error);
+    return NextResponse.json(
+      { error: "Failed to update daily entry." },
       { status: 500 }
     );
   }

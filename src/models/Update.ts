@@ -18,7 +18,7 @@ export interface IManualItem {
 export interface IUpdate extends Document {
   userId: Types.ObjectId;
   date: string; // YYYY-MM-DD
-  mode: "automatic" | "manual";
+  mode: "automatic" | "manual" | "both";
   automaticItems: IAutomaticItem[];
   manualItems: IManualItem[];
   remark: string;
@@ -72,7 +72,7 @@ const UpdateSchema = new Schema<IUpdate>(
     },
     mode: {
       type: String,
-      enum: ["automatic", "manual"],
+      enum: ["automatic", "manual", "both"],
       required: true,
     },
     automaticItems: {

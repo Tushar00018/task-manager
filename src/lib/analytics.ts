@@ -9,7 +9,7 @@ export interface StreakStats {
 
 export interface HeatmapDay {
   date: string;
-  mode: "automatic" | "manual" | null;
+  mode: "automatic" | "manual" | "both" | null;
   summary: string;
 }
 
@@ -85,6 +85,14 @@ export function computeHeatmapDays(
     const upd = byDate.get(date);
     if (!upd) {
       result.push({ date, mode: null, summary: "No update" });
+    } else if (upd.mode === "both") {
+      const autoCount = upd.automaticItems?.length || 0;
+      const manCount = upd.manualItems?.length || 0;
+      result.push({
+        date,
+        mode: "both",
+        summary: `${autoCount} topic + ${manCount} manual`,
+      });
     } else if (upd.mode === "automatic") {
       const count = upd.automaticItems?.length || 0;
       result.push({
@@ -114,7 +122,9 @@ export function computePaceETA(
     return { avgPerDay: 0, estimatedDate: null };
   }
 
-  const autoUpdates = updates.filter((u) => u.mode === "automatic");
+  const autoUpdates = updates.filter(
+    (u) => u.mode === "automatic" || u.mode === "both"
+  );
   if (autoUpdates.length === 0) {
     return { avgPerDay: 0, estimatedDate: null };
   }
@@ -136,15 +146,16 @@ export function computePaceETA(
 export function formatUpdateAsMarkdown(update: UpdateRecord): string {
   const lines: string[] = [`### Daily Update — ${update.date} (${update.mode})`];
 
-  if (update.mode === "automatic") {
-    for (const item of update.automaticItems || []) {
+  if (update.automaticItems && update.automaticItems.length > 0) {
+    for (const item of update.automaticItems) {
       const sub = item.subheadingTitle ? ` > ${item.subheadingTitle}` : "";
       lines.push(
         `- **#${item.sequenceOrder}** ${item.topicTitle} > ${item.chapterTitle}${sub}`
       );
     }
-  } else {
-    for (const item of update.manualItems || []) {
+  }
+  if (update.manualItems && update.manualItems.length > 0) {
+    for (const item of update.manualItems) {
       lines.push(`- **${item.key}**: ${item.value}`);
     }
   }

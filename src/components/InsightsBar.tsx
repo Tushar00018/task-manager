@@ -156,7 +156,9 @@ export default function InsightsBar({
                 key={day.date}
                 title={`${day.date}: ${day.summary}`}
                 className={`h-3 sm:h-3.5 rounded-xs transition ${
-                  day.mode === "automatic"
+                  day.mode === "both"
+                    ? "bg-indigo-500"
+                    : day.mode === "automatic"
                     ? "bg-emerald-500"
                     : day.mode === "manual"
                     ? "bg-amber-500"
