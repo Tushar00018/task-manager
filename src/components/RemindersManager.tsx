@@ -147,7 +147,7 @@ export default function RemindersManager({
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
               Value (Reminder details)
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 maxLength={1000}
@@ -155,12 +155,12 @@ export default function RemindersManager({
                 value={valueInput}
                 onChange={(e) => setValueInput(e.target.value)}
                 placeholder="What needs to be done..."
-                className="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="flex-1 min-w-0 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
               <button
                 type="submit"
                 disabled={busy || !keyInput.trim() || !valueInput.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-medium transition cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-medium transition cursor-pointer shrink-0 w-full sm:w-auto"
               >
                 <Plus className="h-4 w-4" />
                 Add Reminder
