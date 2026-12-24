@@ -1,0 +1,45 @@
+import mongoose, { Schema, Document, Model, Types } from "mongoose";
+
+export interface IReminder extends Document {
+  userId: Types.ObjectId;
+  key: string;
+  value: string;
+  status: "pending" | "done";
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ReminderSchema = new Schema<IReminder>(
+  {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+    key: {
+      type: String,
+      required: [true, "Reminder key is required"],
+      trim: true,
+      maxlength: [40, "Key must be at most 40 characters"],
+    },
+    value: {
+      type: String,
+      required: [true, "Reminder description is required"],
+      trim: true,
+      maxlength: 1000,
+    },
+    status: {
+      type: String,
+      enum: ["pending", "done"],
+      default: "pending",
+    },
+  },
+  { timestamps: true }
+);
+
+ReminderSchema.index({ userId: 1, status: 1, createdAt: -1 });
+
+export const Reminder: Model<IReminder> =
+  mongoose.models.Reminder ||
+  mongoose.model<IReminder>("Reminder", ReminderSchema);
