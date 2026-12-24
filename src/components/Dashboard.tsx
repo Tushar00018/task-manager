@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Bell,
   BookOpen,
   CalendarCheck,
   CheckCircle2,
@@ -15,6 +16,7 @@ import TopicsManager, { type TopicItem } from "./TopicsManager";
 import UpdatesHistory, { type UpdateRecord } from "./UpdatesHistory";
 import AddUpdateModal from "./AddUpdateModal";
 import RemindersManager, { type ReminderItem } from "./RemindersManager";
+import AlertSettingsModal from "./AlertSettingsModal";
 import { getLocalDateString } from "@/lib/date";
 import type { SequentialOption } from "@/lib/sequence";
 
@@ -38,6 +40,7 @@ export default function Dashboard() {
   const [loadingData, setLoadingData] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showRemindersPopover, setShowRemindersPopover] = useState(false);
+  const [showAlertSettings, setShowAlertSettings] = useState(false);
 
   const loadData = useCallback(async () => {
     const currentLocalDate = getLocalDateString();
@@ -193,6 +196,17 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* 10:00 PM Mobile Alert Settings */}
+            <button
+              type="button"
+              onClick={() => setShowAlertSettings(true)}
+              title="10:00 PM Mobile Alert Settings"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              <Bell className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              <span className="hidden sm:inline">10 PM Alert</span>
+            </button>
+
             {/* Navbar Danger Sign Reminder Icon with Badge */}
             <div className="relative">
               <button
@@ -404,6 +418,10 @@ export default function Dashboard() {
           onClose={() => setShowAddModal(false)}
           onSaved={loadData}
         />
+      )}
+
+      {showAlertSettings && (
+        <AlertSettingsModal onClose={() => setShowAlertSettings(false)} />
       )}
     </div>
   );

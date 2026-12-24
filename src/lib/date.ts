@@ -4,3 +4,19 @@ export function getLocalDateString(date: Date = new Date()): string {
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+export function getDateStringInTimezone(
+  timeZone: string = "Asia/Kolkata",
+  date: Date = new Date()
+): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(date);
+  } catch {
+    return getLocalDateString(date);
+  }
+}

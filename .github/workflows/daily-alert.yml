@@ -1,0 +1,16 @@
+name: Daily 10 PM Missed Update Alert
+
+on:
+  schedule:
+    # 16:30 UTC = 10:00 PM IST (UTC+5:30) every day
+    - cron: "30 16 * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-alert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call daily-alert endpoint
+        run: |
+          curl -sSf -X POST "${{ secrets.APP_URL }}/api/cron/daily-alert" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
